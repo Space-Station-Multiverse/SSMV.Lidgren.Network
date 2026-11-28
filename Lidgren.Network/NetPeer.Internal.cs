@@ -130,6 +130,15 @@ namespace Lidgren.Network
 			}
 			m_lastSocketBind = now;
 
+			if (NetSocketShimHub.Active != null)
+			{
+				// Browser socket shim: there is no real UDP socket. Keep m_socket null; every send
+				// and receive routes through the shim. The bound "port" is unused.
+				LogDebug("Using browser socket shim; skipping real socket bind");
+				m_listenPort = m_configuration.Port;
+				return;
+			}
+
 			if (m_socket == null)
 				m_socket = new Socket(m_configuration.LocalAddress.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
 
@@ -199,8 +208,17 @@ namespace Lidgren.Network
 
 				byte[] macBytes = NetUtility.GetMacAddressBytes() ?? [];
 
-				Debug.Assert(m_socket?.LocalEndPoint != null);
-				NetEndPoint boundEp = (NetEndPoint) m_socket.LocalEndPoint;
+				NetEndPoint boundEp;
+				if (m_socket != null)
+				{
+					Debug.Assert(m_socket.LocalEndPoint != null);
+					boundEp = (NetEndPoint)m_socket.LocalEndPoint;
+				}
+				else
+				{
+					// Browser socket shim: no real socket; use a nominal endpoint.
+					boundEp = new NetEndPoint(m_configuration.LocalAddress, m_configuration.Port);
+				}
 
 				byte[] epBytes = BitConverter.GetBytes(boundEp.GetHashCode());
 				byte[] combined = new byte[epBytes.Length + macBytes.Length];
@@ -424,6 +442,40 @@ namespace Lidgren.Network
 			//
 			// read from socket
 			//
+			if (NetSocketShimHub.Active is { } shimHeartbeat)
+			{
+				if (!shimHeartbeat.HasData)
+					return;
+				now = NetTime.Now;
+				try
+				{
+					int packetsReceived = 0;
+					int bytesReceived = 0;
+					do
+					{
+						int packetBytes = ReceiveSocketData(now);
+						packetsReceived++;
+						bytesReceived += packetBytes;
+					}
+					while (shimHeartbeat.HasData
+						&& packetsReceived < m_configuration.m_maximumPacketsPerHeartbeat
+						&& bytesReceived < m_configuration.m_maximumBytesPerHeartbeat);
+				}
+				catch (SocketException sx)
+				{
+					switch (sx.SocketErrorCode)
+					{
+						case SocketError.ConnectionReset:
+							LogWarning("ConnectionReset");
+							return;
+						default:
+							LogWarning($"Socket exception: {sx}");
+							return;
+					}
+				}
+				return;
+			}
+
 			if (m_socket == null)
 				return;
 

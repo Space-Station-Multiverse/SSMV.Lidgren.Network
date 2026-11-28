@@ -26,6 +26,10 @@ namespace Lidgren.Network
 
 		private static NetworkInterface? GetNetworkInterface()
 		{
+			// WebAssembly has no System.Net.NetworkInformation support; every caller null-checks.
+			if (OperatingSystem.IsBrowser())
+				return null;
+
 			var defaultAddress = ProbeDefaultRouteAddress();
 
 			// Forgive me father for I have LINQ'd.

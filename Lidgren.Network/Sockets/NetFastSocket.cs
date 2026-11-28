@@ -19,6 +19,9 @@ namespace Lidgren.Network
 		public static int SendTo(Socket socket, byte[] buffer, int offset, int size, SocketFlags socketFlags,
 			IPEndPoint endPoint)
 		{
+			if (NetSocketShimHub.Active is { } shim)
+				return shim.Send(buffer, offset, size);
+
 			if (!IsLinux && !IsWindows)
 				return socket.SendTo(buffer, offset, size, socketFlags, endPoint);
 
@@ -38,6 +41,13 @@ namespace Lidgren.Network
 			out NetSocketAddress socketAddress,
 			ref EndPoint endPoint)
 		{
+			if (NetSocketShimHub.Active is { } shim)
+			{
+				var got = shim.TryReceive(buffer, out var realFromEp);
+				socketAddress = (NetSocketAddress)(realFromEp ?? shim.RemoteEndPoint);
+				return got;
+			}
+
 			if (!IsLinux && !IsWindows)
 			{
 				var ret = socket.ReceiveFrom(buffer, offset, size, socketFlags, ref endPoint);

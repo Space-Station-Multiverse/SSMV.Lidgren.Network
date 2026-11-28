@@ -159,7 +159,7 @@ namespace Lidgren.Network
 			connectionReset = false;
 			IPAddress? ba = default(IPAddress);
 
-			NetException.Assert(m_socket != null);
+			NetException.Assert(NetSocketShimHub.Active != null || m_socket != null);
 
 			try
 			{

@@ -304,6 +304,13 @@ namespace Lidgren.Network
 				//LogWrite(string.Format(CultureInfo.InvariantCulture, "Failed to resolve host '{0}'.", ipOrHost));
 				return null;
 			}
+			catch (PlatformNotSupportedException)
+			{
+				// WASM has no native DNS; browser resolves real hostnames for the relay WebSocket.
+				return OperatingSystem.IsBrowser()
+					? ResolveFilter(allowedFamily, new[] { IPAddress.Loopback })
+					: null;
+			}
 
 		}
 
@@ -367,6 +374,13 @@ namespace Lidgren.Network
 			{
 				//LogWrite(string.Format(CultureInfo.InvariantCulture, "Failed to resolve host '{0}'.", ipOrHost));
 				return null;
+			}
+			catch (PlatformNotSupportedException)
+			{
+				// WASM has no native DNS; browser resolves real hostnames for the relay WebSocket.
+				return OperatingSystem.IsBrowser()
+					? ResolveFilter(allowedFamily, new[] { IPAddress.Loopback })
+					: null;
 			}
 		}
 
