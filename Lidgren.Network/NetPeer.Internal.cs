@@ -527,7 +527,10 @@ namespace Lidgren.Network
 
 		private int ReceiveSocketData(double now)
 		{
-			Debug.Assert(m_socket != null);
+			// Browser socket shim: m_socket stays null by design (all traffic routes through the
+			// shim, see BindSocket). Only assert a real socket when no shim is active.
+			if (NetSocketShimHub.Active == null)
+				Debug.Assert(m_socket != null);
 
 			int bytesReceived = NetFastSocket.ReceiveFrom(
 				m_socket,
